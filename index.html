@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14213d">
 <title>Adama Educ App</title>
-  <link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Adama Educ">
 <style>
 :root{--bg:#f4f1ea;--card:#fff;--tx:#14213d;--mu:#5b6478;--pr:#14213d;--ac:#f2a900;--bd:#e0dccf;--me:#14213d;--ai:#fff;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1424;--card:#16203a;--tx:#f1f3f9;--mu:#9aa5bf;--pr:#f2a900;--ac:#f2a900;--bd:#27345a;--me:#f2a900;--ai:#16203a;color-scheme:dark}}
@@ -32,6 +35,10 @@ textarea{width:100%;min-height:90px;border:1px solid var(--bd);border-radius:12p
 @media (prefers-color-scheme:dark){.msg.me{color:#14213d}}
 .msg.ai{background:var(--ai);margin-right:8px}
 .small{font-size:13px;color:var(--mu);margin-top:12px}
+#install{border-color:var(--ac)}
+#install[hidden]{display:none}
+#install p{margin:0 0 4px}
+#install .hint{font-size:13px;color:var(--mu);margin-top:8px}
 </style>
 </head>
 <body>
@@ -41,6 +48,13 @@ textarea{width:100%;min-height:90px;border:1px solid var(--bd);border-radius:12p
     <h1>Bienvenue sur Adama Educ App</h1>
     <p>Révise toutes tes matières avec l’IA.</p>
   </header>
+
+  <section class="card" id="install" hidden>
+    <h2>📲 Installe l’appli sur ton téléphone</h2>
+    <p>Ouvre-la comme une vraie application, directement depuis ton écran d’accueil.</p>
+    <button class="btn" id="install-btn">Installer l’appli</button>
+    <div class="hint" id="install-hint" hidden>Appuie sur le menu ⋮ de ton navigateur, puis sur « Installer l’application » ou « Ajouter à l’écran d’accueil ».</div>
+  </section>
 
   <section class="card"><h2>Matière</h2><div class="chips" id="subjects"></div></section>
   <section class="card"><h2>Niveau</h2><div class="chips" id="levels"></div></section>
@@ -133,7 +147,7 @@ function errorText(e){
   return "Impossible de joindre l’IA. Vérifie ta connexion internet et réessaie.";
 }
 
-async function run(userText){
+async function run(){
   var ai = bubble("ai", "L’IA réfléchit…");
   $("go").disabled = true; $("send").disabled = true;
   try {
@@ -141,7 +155,7 @@ async function run(userText){
     messages.push({ role: "assistant", content: answer });
     ai.textContent = answer;
   } catch (e) {
-    messages.pop();               // on retire la question qui a échoué
+    messages.pop();
     ai.textContent = errorText(e);
   } finally {
     $("go").disabled = false; $("send").disabled = false;
@@ -179,7 +193,31 @@ $("reset").onclick = function(){
   messages = []; $("log").textContent = ""; $("chat").hidden = true; $("q").value = "";
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+(function(){
+  var deferred = null;
+  var isAndroid = /android/i.test(navigator.userAgent);
+  var installed = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  if (installed) return;
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferred = e;
+    $("install").hidden = false;
+  });
+  window.addEventListener("appinstalled", function(){ $("install").hidden = true; });
+  if (isAndroid) $("install").hidden = false;
+  $("install-btn").onclick = async function(){
+    if (deferred) {
+      deferred.prompt();
+      try { await deferred.userChoice; } catch (e) {}
+      deferred = null;
+    } else {
+      $("install-hint").hidden = false;
+    }
+  };
+})();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
-  </html>
+</html>
