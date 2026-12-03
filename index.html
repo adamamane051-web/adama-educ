@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14213d">
 <title>Adama Educ App</title>
+  <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
 <style>
 :root{--bg:#f4f1ea;--card:#fff;--tx:#14213d;--mu:#5b6478;--pr:#14213d;--ac:#f2a900;--bd:#e0dccf;--me:#14213d;--ai:#fff;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1424;--card:#16203a;--tx:#f1f3f9;--mu:#9aa5bf;--pr:#f2a900;--ac:#f2a900;--bd:#27345a;--me:#f2a900;--ai:#16203a;color-scheme:dark}}
@@ -177,6 +179,7 @@ $("reset").onclick = function(){
   messages = []; $("log").textContent = ""; $("chat").hidden = true; $("q").value = "";
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
   </html>
