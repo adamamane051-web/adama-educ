@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
+<title>Adama Educ App</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--tx:#14213d;--mu:#5b6478;--pr:#14213d;--ac:#f2a900;--bd:#e0dccf;--me:#14213d;--ai:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1424;--card:#16203a;--tx:#f1f3f9;--mu:#9aa5bf;--pr:#f2a900;--ac:#f2a900;--bd:#27345a;--me:#f2a900;--ai:#16203a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px 56px}
+header{background:var(--pr);color:#fff;margin:0 -16px;padding:34px 20px 28px;text-align:center;border-radius:0 0 28px 28px}
+@media (prefers-color-scheme:dark){header{background:#16203a;color:#f1f3f9}}
+header h1{margin:6px 0 4px;font-size:clamp(25px,7vw,36px);line-height:1.15}
+header p{margin:0;opacity:.85;font-size:15px}
+.logo{font-size:44px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-top:14px}
+h2{font-size:15px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:12px;padding:9px 13px;font-size:14px;font-family:inherit}
+.chip[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:#14213d;font-weight:700}
+textarea{width:100%;min-height:90px;border:1px solid var(--bd);border-radius:12px;padding:12px;font:inherit;background:transparent;color:var(--tx);resize:vertical}
+.btn{width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--ac);color:#14213d;font-size:16px;font-weight:700;padding:14px;font-family:inherit}
+.btn:disabled{opacity:.55}
+.btn.sec{background:transparent;border:1px solid var(--bd);color:var(--tx);font-weight:600;padding:10px;font-size:14px}
+.msg{padding:12px 14px;border-radius:14px;margin-top:10px;white-space:pre-wrap;word-wrap:break-word;border:1px solid var(--bd)}
+.msg.me{background:var(--me);color:#fff;border-color:var(--me);margin-left:28px}
+@media (prefers-color-scheme:dark){.msg.me{color:#14213d}}
+.msg.ai{background:var(--ai);margin-right:8px}
+.small{font-size:13px;color:var(--mu);margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎓</div>
+    <h1>Bienvenue sur Adama Educ App</h1>
+    <p>Révise toutes tes matières avec l’IA.</p>
+  </header>
+
+  <section class="card"><h2>Matière</h2><div class="chips" id="subjects"></div></section>
+  <section class="card"><h2>Niveau</h2><div class="chips" id="levels"></div></section>
+  <section class="card"><h2>Que veux-tu faire ?</h2><div class="chips" id="modes"></div></section>
+
+  <section class="card">
+    <h2>Ton sujet</h2>
+    <textarea id="q" placeholder="Ex. : la versification, le théorème de Pythagore, la photosynthèse…"></textarea>
+    <button class="btn" id="go">Réviser avec l’IA</button>
+  </section>
+
+  <section class="card" id="chat" hidden>
+    <h2>Ta séance</h2>
+    <div id="log"></div>
+    <textarea id="q2" style="margin-top:12px;min-height:60px" placeholder="Pose une autre question sur ce sujet…"></textarea>
+    <button class="btn" id="send">Envoyer</button>
+    <button class="btn sec" id="reset">Nouvelle séance</button>
+  </section>
+
+  <p class="small">L’IA peut se tromper : vérifie toujours dans ton cours. Le service gratuit a une limite de demandes, attends un peu si tu vois un message de limite.</p>
+</div>
+
+<script>
+var API = "https://text.pollinations.ai/openai";
+
+var SUBJECTS = ["Mathématiques","Français","Physique-Chimie","SVT","Histoire-Géo","Anglais","Philosophie","Informatique","Économie","Arabe","Espagnol","Autre"];
+var LEVELS = ["Collège","Lycée","Université"];
+var MODES = [
+  ["Expliquer","Explique ce sujet simplement, avec des exemples concrets."],
+  ["Résumé","Fais un résumé clair avec les points essentiels à retenir."],
+  ["Quiz","Pose 5 questions de quiz, puis donne les corrections à la fin."],
+  ["Fiche","Crée une fiche de révision structurée."],
+  ["Exercices","Donne 3 exercices progressifs avec les corrigés."]
+];
+var st = { s: SUBJECTS[0], l: LEVELS[1], m: 0 };
+var messages = [];
+
+function $(id){ return document.getElementById(id); }
+
+function chips(id, items, isOn, pick){
+  var box = $(id); box.textContent = "";
+  items.forEach(function(it, i){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip";
+    b.textContent = Array.isArray(it) ? it[0] : it;
+    b.setAttribute("aria-pressed", isOn(i, it) ? "true" : "false");
+    b.onclick = function(){ pick(i, it); render(); };
+    box.appendChild(b);
+  });
+}
+function render(){
+  chips("subjects", SUBJECTS, function(i,v){return v===st.s}, function(i,v){st.s=v});
+  chips("levels", LEVELS, function(i,v){return v===st.l}, function(i,v){st.l=v});
+  chips("modes", MODES, function(i){return i===st.m}, function(i){st.m=i});
+}
+render();
+
+function bubble(role, text){
+  var d = document.createElement("div");
+  d.className = "msg " + role;
+  d.textContent = text;
+  $("log").appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  return d;
+}
+
+async function askAI(msgs){
+  var ctrl = new AbortController();
+  var timer = setTimeout(function(){ ctrl.abort(); }, 60000);
+  try {
+    var r = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: msgs }),
+      signal: ctrl.signal
+    });
+    if (r.status === 402 || r.status === 429) throw new Error("limit");
+    if (!r.ok) throw new Error("http");
+    var d = await r.json();
+    var txt = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+    if (!txt) throw new Error("empty");
+    return txt;
+  } finally { clearTimeout(timer); }
+}
+
+function errorText(e){
+  if (e && e.name === "AbortError") return "Ça prend trop de temps. Réessaie dans un instant.";
+  if (e && e.message === "limit") return "Trop de demandes pour le moment. Attends environ une minute puis réessaie.";
+  if (e && e.message === "empty") return "L’IA n’a pas répondu. Reformule ta question et réessaie.";
+  return "Impossible de joindre l’IA. Vérifie ta connexion internet et réessaie.";
+}
+
+async function run(userText){
+  var ai = bubble("ai", "L’IA réfléchit…");
+  $("go").disabled = true; $("send").disabled = true;
+  try {
+    var answer = await askAI(messages);
+    messages.push({ role: "assistant", content: answer });
+    ai.textContent = answer;
+  } catch (e) {
+    messages.pop();               // on retire la question qui a échoué
+    ai.textContent = errorText(e);
+  } finally {
+    $("go").disabled = false; $("send").disabled = false;
+  }
+}
+
+function start(){
+  var q = $("q").value.trim();
+  if (!q) { alert("Écris d’abord ton sujet."); return; }
+  messages = [{
+    role: "system",
+    content: "Tu es un excellent professeur qui aide un élève à réviser. Réponds toujours en français, de façon claire, précise et motivante, en texte simple (listes avec des tirets, pas de tableaux ni de markdown compliqué). Matière : " + st.s + ". Niveau : " + st.l + "."
+  }, {
+    role: "user",
+    content: MODES[st.m][1] + " Sujet : " + q
+  }];
+  $("log").textContent = "";
+  $("chat").hidden = false;
+  bubble("me", MODES[st.m][0] + " : " + q);
+  run();
+}
+
+function followUp(){
+  var q = $("q2").value.trim();
+  if (!q) return;
+  $("q2").value = "";
+  messages.push({ role: "user", content: q });
+  bubble("me", q);
+  run();
+}
+
+$("go").onclick = start;
+$("send").onclick = followUp;
+$("reset").onclick = function(){
+  messages = []; $("log").textContent = ""; $("chat").hidden = true; $("q").value = "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+</script>
+</body>
+  </html>
